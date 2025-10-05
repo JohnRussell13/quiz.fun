@@ -1,3 +1,5 @@
+### 
+
 GET http://127.0.0.1:3000/challenge/1 HTTP/1.1
 Accept: : application/json
 
@@ -12,6 +14,19 @@ Content-Type: application/json
  "user_a": "asd",
  "user_b": "qwe",
  "prize": 100
+}
+
+
+### 
+
+POST http://127.0.0.1:3000/challenge/answers HTTP/1.1
+Accept: : application/json
+Content-Type: application/json
+
+{
+ "answers": ["C", "A"],
+ "user": "qwe",
+ "challenge": 1
 }
 
 

@@ -11,6 +11,7 @@ use crate::routes::challenge::types::{ChallengeAnswers, ChallengeData};
 
 pub mod questions;
 pub mod types;
+pub mod utils;
 
 pub fn routes(db_client: Arc<Mutex<Client>>) -> Router {
     let question_client = db_client.clone();

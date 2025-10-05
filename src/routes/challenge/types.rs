@@ -1,4 +1,7 @@
+use postgres::types::{FromSql, Type};
 use serde::{Deserialize, Serialize};
+use std::error::Error;
+use std::str;
 
 #[derive(Serialize)]
 pub struct QuestionList {
@@ -21,7 +24,7 @@ pub struct ChallengeData {
     pub prize: i32,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
 pub enum Answer {
     A,
     B,
@@ -29,8 +32,32 @@ pub enum Answer {
     D,
 }
 
+impl<'a> FromSql<'a> for Answer {
+    fn from_sql(_ty: &Type, raw: &'a [u8]) -> Result<Self, Box<dyn Error + Sync + Send>> {
+        let s = str::from_utf8(raw)?;
+        match s {
+            "A" => Ok(Answer::A),
+            "B" => Ok(Answer::B),
+            "C" => Ok(Answer::C),
+            "D" => Ok(Answer::D),
+            other => {
+                // wrap in a proper error type
+                Err(Box::new(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!("Invalid answer: {}", other),
+                )))
+            }
+        }
+    }
+
+    fn accepts(ty: &Type) -> bool {
+        ty.name() == "answer"
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct ChallengeAnswers {
     pub answers: Vec<Answer>,
     pub user: String,
+    pub challenge: i32,
 }

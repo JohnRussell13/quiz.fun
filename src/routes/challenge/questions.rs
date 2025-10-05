@@ -4,6 +4,7 @@ use tokio::sync::Mutex;
 use tokio_postgres::Client;
 
 use super::types::*;
+use super::utils::*;
 
 pub async fn get_questions(key: i32, db_client: Arc<Mutex<Client>>) -> impl IntoResponse {
     let client = db_client.lock().await;
@@ -59,5 +60,29 @@ pub async fn send_answers(
 ) -> impl IntoResponse {
     let client = db_client.lock().await;
 
-    return (StatusCode::NOT_FOUND, format!("Nothing found")).into_response();
+    let query = "
+        SELECT q.correct_answer
+        FROM challenge_questions cq
+        JOIN questions q ON cq.question_id = q.id
+        WHERE cq.challenge_id = $1
+        ORDER BY cq.position
+    ";
+    let rows = match client.query(query, &[&payload.challenge]).await {
+        Ok(rows) if !rows.is_empty() => rows,
+        Ok(_) => return (StatusCode::NOT_FOUND, "Nothing found").into_response(),
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "DB error").into_response(),
+    };
+
+    let results = match extract_answers(rows) {
+        Ok(answers) => answers,
+        Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
+    };
+
+    let score = results
+        .iter()
+        .zip(payload.answers.iter())
+        .filter(|(res, ans)| res == ans)
+        .count();
+
+    return (StatusCode::OK, format!("Answers added")).into_response();
 }

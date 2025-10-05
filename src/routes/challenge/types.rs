@@ -55,9 +55,17 @@ impl<'a> FromSql<'a> for Answer {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
 pub struct ChallengeAnswers {
     pub answers: Vec<Answer>,
     pub user: String,
     pub challenge: i32,
+}
+
+#[derive(Serialize, PartialEq)]
+pub struct CheckUser {
+    pub user_a: String,
+    pub user_b: String,
+    pub played_a: bool,
+    pub played_b: bool,
 }

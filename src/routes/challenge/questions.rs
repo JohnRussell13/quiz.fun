@@ -16,26 +16,32 @@ pub async fn get_questions(key: i32, db_client: Arc<Mutex<Client>>) -> impl Into
         WHERE cq.challenge_id = $1
         ORDER BY cq.position
     ";
-    let rows = client.query(query, &[&key]).await;
 
-    match rows {
-        Ok(rows) if !rows.is_empty() => {
-            let results: Vec<Question> = rows
-                .into_iter()
-                .map(|row| Question {
-                    question: row.get(0),
-                    answer_a: row.get(1),
-                    answer_b: row.get(2),
-                    answer_c: row.get(3),
-                    answer_d: row.get(4),
-                })
-                .collect();
-
-            let host_data = QuestionList { list: results };
-            Json(host_data).into_response()
+    let rows = match client.query(query, &[&key]).await {
+        Ok(rows) if !rows.is_empty() => rows,
+        Ok(_) => return (StatusCode::NOT_FOUND, "Nothing found").into_response(),
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("DB error: {}", e),
+            )
+                .into_response()
         }
-        _ => (StatusCode::NOT_FOUND, format!("Nothing found")).into_response(),
-    }
+    };
+
+    let results: Vec<Question> = rows
+        .into_iter()
+        .map(|row| Question {
+            question: row.get(0),
+            answer_a: row.get(1),
+            answer_b: row.get(2),
+            answer_c: row.get(3),
+            answer_d: row.get(4),
+        })
+        .collect();
+
+    let host_data = QuestionList { list: results };
+    Json(host_data).into_response()
 }
 
 pub async fn create_challenge(
@@ -48,10 +54,10 @@ pub async fn create_challenge(
         INSERT INTO challenges(user_a, user_b, prize, played_a, played_b, score_a, score_b) VALUES($1, $2, $3, false, false, 0, 0);
     ";
     let _ = client
-        .query(query, &[&payload.user_a, &payload.user_b, &payload.prize])
+        .execute(query, &[&payload.user_a, &payload.user_b, &payload.prize])
         .await;
 
-    return (StatusCode::OK, format!("Challenge crated")).into_response();
+    return (StatusCode::OK, "Challenge crated").into_response();
 }
 
 pub async fn send_answers(
@@ -70,7 +76,13 @@ pub async fn send_answers(
     let rows = match client.query(query, &[&payload.challenge]).await {
         Ok(rows) if !rows.is_empty() => rows,
         Ok(_) => return (StatusCode::NOT_FOUND, "Nothing found").into_response(),
-        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "DB error").into_response(),
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("DB error: {}", e),
+            )
+                .into_response()
+        }
     };
 
     let results = match extract_answers(rows) {
@@ -82,7 +94,57 @@ pub async fn send_answers(
         .iter()
         .zip(payload.answers.iter())
         .filter(|(res, ans)| res == ans)
-        .count();
+        .count() as i32;
 
-    return (StatusCode::OK, format!("Answers added")).into_response();
+    let query = "
+        SELECT user_a, user_b, played_a, played_b
+        FROM challenges
+        WHERE id = $1;
+    ";
+    let rows = match client.query(query, &[&payload.challenge]).await {
+        Ok(rows) if !rows.is_empty() => rows,
+        Ok(_) => return (StatusCode::NOT_FOUND, "Nothing found").into_response(),
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("DB error: {}", e),
+            )
+                .into_response()
+        }
+    };
+
+    let row = rows.get(0).unwrap();
+    let results = CheckUser {
+        user_a: row.get(0),
+        user_b: row.get(1),
+        played_a: row.get(2),
+        played_b: row.get(3),
+    };
+
+    let query = if payload.user == results.user_a {
+        if results.played_a {
+            return (StatusCode::BAD_REQUEST, "Already played").into_response();
+        } else {
+            "UPDATE challenges SET played_a = true, score_a = $1 WHERE id = $2"
+        }
+    } else if payload.user == results.user_b {
+        if results.played_b {
+            return (StatusCode::BAD_REQUEST, "Already played").into_response();
+        } else {
+            "UPDATE challenges SET played_b = true, score_b = $1 WHERE id = $2"
+        }
+    } else {
+        return (StatusCode::BAD_REQUEST, "Wrong player").into_response();
+    };
+
+    match client.execute(query, &[&score, &payload.challenge]).await {
+        Ok(_) => return (StatusCode::OK, "Answers added").into_response(),
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("DB error: {}", e),
+            )
+                .into_response()
+        }
+    };
 }

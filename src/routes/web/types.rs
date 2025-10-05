@@ -9,10 +9,9 @@ pub struct QuestionList {
 // For database
 #[derive(Serialize)]
 pub struct Question {
-    pub questionid: i32,
     pub question: String,
-    pub answera: String,
-    pub answerb: String,
-    pub answerc: String,
-    pub answerd: String,
+    pub answer_a: String,
+    pub answer_b: String,
+    pub answer_c: String,
+    pub answer_d: String,
 }

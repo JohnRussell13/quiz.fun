@@ -1,4 +1,4 @@
-use axum::{routing::get, Router};
+use axum::{extract::Path, routing::get, Router};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tokio_postgres::Client;
@@ -10,7 +10,7 @@ pub fn routes(db_client: Arc<Mutex<Client>>) -> Router {
     let question_client = db_client.clone();
 
     Router::new().route(
-        "/questions",
-        get(move || questions::get_all(question_client.clone())),
+        "/challenge/:key",
+        get(move |Path(key): Path<i32>| questions::get_questions(key, question_client.clone())),
     )
 }

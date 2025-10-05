@@ -5,23 +5,28 @@ use tokio_postgres::Client;
 
 use super::types::*;
 
-pub async fn get_all(db_client: Arc<Mutex<Client>>) -> impl IntoResponse {
+pub async fn get_questions(key: i32, db_client: Arc<Mutex<Client>>) -> impl IntoResponse {
     let client = db_client.lock().await;
 
-    let query = "SELECT * FROM questions";
-    let rows = client.query(query, &[]).await;
+    let query = "
+        SELECT q.question, q.answer_a, q.answer_b, q.answer_c, q.answer_d
+        FROM challenge_questions cq
+        JOIN questions q ON cq.question_id = q.id
+        WHERE cq.challenge_id = $1
+        ORDER BY cq.position
+    ";
+    let rows = client.query(query, &[&key]).await;
 
     match rows {
         Ok(rows) if !rows.is_empty() => {
             let results: Vec<Question> = rows
                 .into_iter()
                 .map(|row| Question {
-                    questionid: row.get(0),
-                    question: row.get(1),
-                    answera: row.get(2),
-                    answerb: row.get(3),
-                    answerc: row.get(4),
-                    answerd: row.get(5),
+                    question: row.get(0),
+                    answer_a: row.get(1),
+                    answer_b: row.get(2),
+                    answer_c: row.get(3),
+                    answer_d: row.get(4),
                 })
                 .collect();
 

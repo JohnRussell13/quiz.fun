@@ -36,3 +36,28 @@ pub async fn get_questions(key: i32, db_client: Arc<Mutex<Client>>) -> impl Into
         _ => (StatusCode::NOT_FOUND, format!("Nothing found")).into_response(),
     }
 }
+
+pub async fn create_challenge(
+    payload: Json<ChallengeData>,
+    db_client: Arc<Mutex<Client>>,
+) -> impl IntoResponse {
+    let client = db_client.lock().await;
+
+    let query = "
+        INSERT INTO challenges(user_a, user_b, prize, played_a, played_b, score_a, score_b) VALUES($1, $2, $3, false, false, 0, 0);
+    ";
+    let _ = client
+        .query(query, &[&payload.user_a, &payload.user_b, &payload.prize])
+        .await;
+
+    return (StatusCode::OK, format!("Challenge crated")).into_response();
+}
+
+pub async fn send_answers(
+    payload: Json<ChallengeAnswers>,
+    db_client: Arc<Mutex<Client>>,
+) -> impl IntoResponse {
+    let client = db_client.lock().await;
+
+    return (StatusCode::NOT_FOUND, format!("Nothing found")).into_response();
+}

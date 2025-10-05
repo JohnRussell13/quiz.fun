@@ -31,3 +31,15 @@ Content-Type: application/json
 
 
 ### 
+
+GET http://127.0.0.1:3000/challenge/mine/asd HTTP/1.1
+Accept: : application/json
+
+
+### 
+
+GET http://127.0.0.1:3000/challenge/others/qwe HTTP/1.1
+Accept: : application/json
+
+
+### 

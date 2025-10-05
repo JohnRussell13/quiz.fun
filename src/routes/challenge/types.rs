@@ -69,3 +69,27 @@ pub struct CheckUser {
     pub played_a: bool,
     pub played_b: bool,
 }
+
+#[derive(Serialize, Deserialize, PartialEq)]
+pub struct ChallengeAInfo {
+    pub id: i32,
+    pub user_b: String,
+    pub prize: i32,
+}
+
+#[derive(Serialize, Deserialize, PartialEq)]
+pub struct MyChallenges {
+    pub list: Vec<ChallengeAInfo>,
+}
+
+#[derive(Serialize, Deserialize, PartialEq)]
+pub struct ChallengeBInfo {
+    pub id: i32,
+    pub user_a: String,
+    pub prize: i32,
+}
+
+#[derive(Serialize, Deserialize, PartialEq)]
+pub struct OtherChallenges {
+    pub list: Vec<ChallengeBInfo>,
+}

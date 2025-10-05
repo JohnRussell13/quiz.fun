@@ -40,8 +40,8 @@ pub async fn get_questions(key: i32, db_client: Arc<Mutex<Client>>) -> impl Into
         })
         .collect();
 
-    let host_data = QuestionList { list: results };
-    Json(host_data).into_response()
+    let res = QuestionList { list: results };
+    Json(res).into_response()
 }
 
 pub async fn create_challenge(
@@ -60,7 +60,77 @@ pub async fn create_challenge(
     return (StatusCode::OK, "Challenge crated").into_response();
 }
 
-pub async fn send_answers(
+pub async fn get_user_a_challenges(
+    key: String,
+    db_client: Arc<Mutex<Client>>,
+) -> impl IntoResponse {
+    let client = db_client.lock().await;
+
+    let query = "
+        SELECT id, user_b, prize FROM challenges WHERE user_a = $1 AND played_a = false
+    ";
+
+    let rows = match client.query(query, &[&key]).await {
+        Ok(rows) if !rows.is_empty() => rows,
+        Ok(_) => return (StatusCode::NOT_FOUND, "Nothing found").into_response(),
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("DB error: {}", e),
+            )
+                .into_response()
+        }
+    };
+
+    let results: Vec<ChallengeAInfo> = rows
+        .into_iter()
+        .map(|row| ChallengeAInfo {
+            id: row.get(0),
+            user_b: row.get(1),
+            prize: row.get(2),
+        })
+        .collect();
+
+    let res = MyChallenges { list: results };
+    Json(res).into_response()
+}
+
+pub async fn get_user_b_challenges(
+    key: String,
+    db_client: Arc<Mutex<Client>>,
+) -> impl IntoResponse {
+    let client = db_client.lock().await;
+
+    let query = "
+        SELECT id, user_a, prize FROM challenges WHERE user_b = $1 AND played_b = false
+    ";
+
+    let rows = match client.query(query, &[&key]).await {
+        Ok(rows) if !rows.is_empty() => rows,
+        Ok(_) => return (StatusCode::NOT_FOUND, "Nothing found").into_response(),
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("DB error: {}", e),
+            )
+                .into_response()
+        }
+    };
+
+    let results: Vec<ChallengeBInfo> = rows
+        .into_iter()
+        .map(|row| ChallengeBInfo {
+            id: row.get(0),
+            user_a: row.get(1),
+            prize: row.get(2),
+        })
+        .collect();
+
+    let res = OtherChallenges { list: results };
+    Json(res).into_response()
+}
+
+pub async fn post_answers(
     payload: Json<ChallengeAnswers>,
     db_client: Arc<Mutex<Client>>,
 ) -> impl IntoResponse {
